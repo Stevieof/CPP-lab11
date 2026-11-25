@@ -26,6 +26,12 @@ switch (args)
     case ["--order"]:
         DomainDemo.Orders();
         return 0;
+    case ["--events", .. var options]:
+    {
+        IProductStore store = StoreFactory.Create(options);
+        var service = new InventoryService(store);
+        return EventsDemo.Run(store, service);
+    }
     case ["--service", .. var options]:
     {
         // Composition root: конкретне сховище обирає StoreFactory, сервіс отримує лише інтерфейс.
