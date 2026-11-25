@@ -1,18 +1,28 @@
 using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;
+using Core.Events;
 
 namespace Core.Services;
 
 /// <summary>
 /// Сервіс складського обліку. Залежить лише від абстракції IProductStore, яку отримує через
 /// конструктор (ручний DI). Правила товару перевіряє сам Product — сервіс їх не дублює,
-/// а лише знаходить товар, викликає метод сутності і зберігає результат.
+/// а лише знаходить товар, викликає метод сутності, зберігає результат і повідомляє про зміну.
 /// </summary>
 public sealed class InventoryService(IProductStore store, TimeProvider? clock = null)
 {
     private readonly IProductStore _store = store ?? throw new ArgumentNullException(nameof(store));
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+
+    /// <summary>
+    /// Кожна успішна і збережена зміна стану товару. Ззовні доступні лише += і -=:
+    /// Cli не може підняти подію від імені сервісу або стерти чужі підписки присвоєнням.
+    /// </summary>
+    public event EventHandler<StockChangedEventArgs>? StockChanged;
+
+    /// <summary>Після відвантаження залишок упав нижче мінімуму. Тип — простий делегат Action.</summary>
+    public event Action<Product>? BelowMinimum;
 
     private DateOnly Today => DateOnly.FromDateTime(_clock.GetLocalNow().DateTime);
 
@@ -21,14 +31,16 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
     {
         Product product = Product.FromDto(dto);
         _store.Add(product);
+        OnChanged(product, StockChangeKind.Registered, 0);
         return product;
     }
 
     public Product Receive(string sku, string batchNo, int quantity, DateOnly? expiryDate)
     {
         Product product = Get(sku);
-        product.Receive(batchNo, quantity, expiryDate, Today);
-        _store.Update(product);
+        product.Receive(batchNo, quantity, expiryDate, Today);   // виняток — і до OnChanged не дійде
+        _store.Update(product);                                    // збій запису — теж без події
+        OnChanged(product, StockChangeKind.Received, quantity);
         return product;
     }
 
@@ -37,6 +49,7 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
         Product product = Get(sku);
         product.Reserve(quantity);
         _store.Update(product);
+        OnChanged(product, StockChangeKind.Reserved, quantity);
         return product;
     }
 
@@ -45,6 +58,7 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
         Product product = Get(sku);
         product.Release(quantity);
         _store.Update(product);
+        OnChanged(product, StockChangeKind.Released, -quantity);
         return product;
     }
 
@@ -53,6 +67,9 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
         Product product = Get(sku);
         product.Ship(quantity);
         _store.Update(product);
+        OnChanged(product, StockChangeKind.Shipped, -quantity);
+        if (product.IsBelowMinimum)
+            BelowMinimum?.Invoke(product);
         return product;
     }
 
@@ -61,6 +78,7 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
         Product product = Get(sku);
         product.ChangePrice(price);
         _store.Update(product);
+        OnChanged(product, StockChangeKind.PriceChanged, 0);
         return product;
     }
 
@@ -72,13 +90,17 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
             throw new InvalidOperationException(
                 $"Не можна видалити {product.Sku}: на складі ще {product.Stock} {product.Unit}");
         _store.Remove(product.Sku);
+        OnChanged(product, StockChangeKind.Removed, 0);
     }
 
     public IReadOnlyList<Product> All() => _store.GetAll();
 
     public Product? Find(string sku) => _store.GetBySku(sku);
 
-    /// <summary>Пошук за умовою, яку передає той, хто викликає (додаткове завдання 2).</summary>
+    /// <summary>
+    /// Пошук за умовою, яку передає той, хто викликає. Тут потрібен саме Func: від умови
+    /// чекаємо відповіді true/false для кожного товару, а подія нічого не повертає.
+    /// </summary>
     public IReadOnlyList<Product> Search(Func<Product, bool> predicate)
     {
         ArgumentNullException.ThrowIfNull(predicate);
@@ -87,4 +109,9 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
 
     private Product Get(string sku) =>
         _store.GetBySku(sku) ?? throw new InvalidOperationException($"Немає товару з артикулом {sku}");
+
+    /// <summary>Єдине місце, де піднімається подія. Викликається останнім рядком операції.</summary>
+    private void OnChanged(Product product, StockChangeKind kind, int delta) =>
+        StockChanged?.Invoke(this, new StockChangedEventArgs(
+            product.Sku, kind, delta, product.Stock, product.Reserved, _clock.GetLocalNow()));
 }
