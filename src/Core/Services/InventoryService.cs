@@ -9,10 +9,12 @@ namespace Core.Services;
 /// Сервіс складського обліку. Залежить лише від абстракції IProductStore, яку отримує через
 /// конструктор (ручний DI). Правила товару перевіряє сам Product — сервіс їх не дублює,
 /// а лише знаходить товар, викликає метод сутності, зберігає результат і повідомляє про зміну.
+/// Необов'язковий INotificationSink — другий спосіб сповіщення: через конструктор, а не подію.
 /// </summary>
-public sealed class InventoryService(IProductStore store, TimeProvider? clock = null)
+public sealed class InventoryService(IProductStore store, INotificationSink? sink = null, TimeProvider? clock = null)
 {
     private readonly IProductStore _store = store ?? throw new ArgumentNullException(nameof(store));
+    private readonly INotificationSink? _sink = sink;
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>
@@ -111,7 +113,11 @@ public sealed class InventoryService(IProductStore store, TimeProvider? clock = 
         _store.GetBySku(sku) ?? throw new InvalidOperationException($"Немає товару з артикулом {sku}");
 
     /// <summary>Єдине місце, де піднімається подія. Викликається останнім рядком операції.</summary>
-    private void OnChanged(Product product, StockChangeKind kind, int delta) =>
-        StockChanged?.Invoke(this, new StockChangedEventArgs(
-            product.Sku, kind, delta, product.Stock, product.Reserved, _clock.GetLocalNow()));
+    private void OnChanged(Product product, StockChangeKind kind, int delta)
+    {
+        var change = new StockChangedEventArgs(
+            product.Sku, kind, delta, product.Stock, product.Reserved, _clock.GetLocalNow());
+        StockChanged?.Invoke(this, change);   // ?. — підписників може не бути, тоді StockChanged == null
+        _sink?.Notify(change);                 // додаткове завдання 1
+    }
 }

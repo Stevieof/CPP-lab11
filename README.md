@@ -160,3 +160,22 @@ dotnet run --project src/Cli -- --service                 # сховище в п
 dotnet run --project src/Cli -- --service --file          # JSON-файл, дані накопичуються між запусками
 dotnet run --project src/Cli -- --service --file --cache  # той самий файл через декоратор-кеш
 ```
+
+## Лабораторна робота №6
+
+Сервіс повідомляє зовнішній код про кожну успішну зміну стану товару, не знаючи, хто і як ці повідомлення обробляє:
+
+- `InventoryService.StockChanged` — подія `EventHandler<StockChangedEventArgs>` (`src/Core/Events`): вид зміни, артикул, дельта, залишок і резерв після, час;
+- подія піднімається одним приватним методом `OnChanged` останнім рядком операції — невдала операція подій не дає;
+- `InventoryService.BelowMinimum` — подія типу `Action<Product>`, коли після відвантаження залишок упав нижче мінімуму;
+- підписники живуть лише в Cli: локальна функція (консоль + `logs/app.log`) і лямбда-лічильник із замиканням;
+- `Search(Func<Product, bool>)` — там, де потрібна відповідь, а не повідомлення.
+
+Додатково: `INotificationSink` з `ConsoleSink`/`FileSink`/`CompositeSink` через конструктор сервісу та `Action<string>? onSkipped` в імпортерах CSV/JSON.
+
+```bash
+dotnet run --project src/Cli -- --events           # подія, два підписники, відписка, сценарій відмови
+dotnet run --project src/Cli -- --events --file    # те саме над JSON-сховищем
+dotnet run --project src/Cli -- --sinks            # INotificationSink через конструктор (logs/changes.log)
+dotnet run --project src/Cli                       # імпорт data/products.csv з onSkipped
+```

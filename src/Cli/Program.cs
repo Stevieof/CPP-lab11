@@ -26,6 +26,14 @@ switch (args)
     case ["--order"]:
         DomainDemo.Orders();
         return 0;
+    case ["--sinks", .. var options]:
+    {
+        // Додаткове завдання 1: одержувач передається через конструктор, а не підпискою.
+        IProductStore store = StoreFactory.Create(options);
+        INotificationSink sink = new CompositeSink(new ConsoleSink(), new FileSink(Path.Combine("logs", "changes.log")));
+        var service = new InventoryService(store, sink);
+        return EventsDemo.RunSinks(store, service, sink);
+    }
     case ["--events", .. var options]:
     {
         IProductStore store = StoreFactory.Create(options);
@@ -54,9 +62,20 @@ if (!File.Exists(path))
 Console.WriteLine($"Імпорт: {path}");
 Console.WriteLine(new string('-', 72));
 
+// Додаткове завдання 2: імпортер повідомляє про пропущений рядок одразу, коли його знайшов.
+// Лямбда — замикання над лічильником skipped.
+int skipped = 0;
+Action<string> onSkipped = reason =>
+{
+    skipped++;
+    Console.WriteLine($"  ! {reason}");
+};
+Console.WriteLine("Пропущені рядки (повідомляє імпортер через Action<string>):");
+
 if (invoice)
 {
-    CatalogImportResult result = ProductCsvImporter.LoadInvoice(path);
+    CatalogImportResult result = ProductCsvImporter.LoadInvoice(path, onSkipped);
+    Console.WriteLine($"Повідомлень onSkipped: {skipped}");
     PrintProducts(result.Products);
     Console.WriteLine($"Партій: {result.Batches.Count}");
     foreach (BatchDto batch in result.Batches)
@@ -69,9 +88,10 @@ else
 {
     ImportResult<ProductDto> result = Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".json" => ProductJsonImporter.Load(path),
-        _ => ProductCsvImporter.Load(path)
+        ".json" => ProductJsonImporter.Load(path, onSkipped),
+        _ => ProductCsvImporter.Load(path, onSkipped)
     };
+    Console.WriteLine($"Повідомлень onSkipped: {skipped}");
     PrintProducts(result.Items);
     PrintErrors(result.Errors);
     PrintStats(result.Items.Count, result.Errors.Count);

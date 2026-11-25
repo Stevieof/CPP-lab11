@@ -88,6 +88,22 @@ internal static class EventsDemo
         return 0;
     }
 
+    /// <summary>Сповіщення через INotificationSink, переданий у конструктор сервісу.</summary>
+    public static int RunSinks(IProductStore store, InventoryService service, INotificationSink sink)
+    {
+        Console.WriteLine($"Сховище: {store.GetType().Name}; одержувач: {sink}");
+        Title("Повний цикл товару: картка → партія → резерв → відвантаження → видалення");
+        const string sku = "SKU-902";
+        if (service.Find(sku) is null)
+            service.Register(new ProductDto(sku, "Ряжанка 4% 400 г", "молочне", "шт", 31.20m, 10));
+        service.Receive(sku, $"П-{DateTime.Now:HHmmss}", 20, Today.AddDays(8));
+        service.Reserve(sku, 20);
+        service.Ship(sku, 20);
+        service.Remove(sku);
+        Try($"Reserve для видаленого {sku}", () => service.Reserve(sku, 1));
+        return 0;
+    }
+
     private static void Title(string text)
     {
         Console.WriteLine();

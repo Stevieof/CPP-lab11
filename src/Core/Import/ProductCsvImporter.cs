@@ -13,7 +13,11 @@ public static class ProductCsvImporter
 {
     private const char Separator = ';';
 
-    public static ImportResult<ProductDto> Load(string path)
+    /// <param name="onSkipped">
+    /// Викликається одразу для кожного пропущеного рядка (додаткове завдання 2). Тут потрібен
+    /// саме Action: від обробника нічого не чекаємо у відповідь, що робити — вирішує викликач.
+    /// </param>
+    public static ImportResult<ProductDto> Load(string path, Action<string>? onSkipped = null)
     {
         List<ProductDto> items = [];
         List<string> errors = [];
@@ -31,7 +35,9 @@ public static class ProductCsvImporter
                     items.Add(ok.Value);
                     break;
                 case ParseFailed failed:
-                    errors.Add($"рядок {number}: {failed.Reason}");
+                    string message = $"рядок {number}: {failed.Reason}";
+                    errors.Add(message);
+                    onSkipped?.Invoke(message);
                     break;
             }
         }
@@ -41,7 +47,7 @@ public static class ProductCsvImporter
     /// <summary>
     /// Прибуткова накладна: рядки product;... — товари, batch;... — партії цих товарів.
     /// </summary>
-    public static CatalogImportResult LoadInvoice(string path)
+    public static CatalogImportResult LoadInvoice(string path, Action<string>? onSkipped = null)
     {
         List<ProductDto> products = [];
         List<BatchDto> batches = [];
@@ -62,7 +68,9 @@ public static class ProductCsvImporter
                     batches.Add(batch.Value);
                     break;
                 case ParseFailed failed:
-                    errors.Add($"рядок {i + 1}: {failed.Reason}");
+                    string message = $"рядок {i + 1}: {failed.Reason}";
+                    errors.Add(message);
+                    onSkipped?.Invoke(message);
                     break;
             }
         }
