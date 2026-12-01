@@ -37,6 +37,28 @@ public sealed class InventoryService(IProductStore store, INotificationSink? sin
         return product;
     }
 
+    /// <summary>
+    /// Заміна картки товару (PUT у Api). Партії і резерв лишаються, а нова картка проходить ті самі
+    /// перевірки, що й Create: стан відновлюється через Product.FromState, а не присвоєнням полів.
+    /// </summary>
+    public Product UpdateCard(ProductDto card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        Product current = Get(card.Sku);
+        ProductStateDto state = current.ToState() with
+        {
+            Name = card.Name,
+            Category = card.Category,
+            Unit = card.Unit,
+            Price = card.Price,
+            MinStock = card.MinStock
+        };
+        Product updated = Product.FromState(state);
+        _store.Update(updated);
+        OnChanged(updated, StockChangeKind.CardUpdated, 0);
+        return updated;
+    }
+
     public Product Receive(string sku, string batchNo, int quantity, DateOnly? expiryDate)
     {
         Product product = Get(sku);

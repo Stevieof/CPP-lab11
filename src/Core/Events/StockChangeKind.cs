@@ -21,6 +21,9 @@ public enum StockChangeKind
     /// <summary>Змінилась ціна; кількості не змінюються, Delta = 0.</summary>
     PriceChanged,
 
+    /// <summary>Змінено картку товару (назва, категорія, одиниця, ціна, мінімум); кількості ті самі.</summary>
+    CardUpdated,
+
     /// <summary>Картку видалено (дозволено лише з нульовим залишком).</summary>
     Removed
 }
