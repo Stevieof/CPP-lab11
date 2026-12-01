@@ -2,12 +2,12 @@ using Core.Abstractions;
 using Core.Storage;
 
 /// <summary>
-/// Вибір сховища за аргументами (додаткове завдання 3). Частина composition root, тому лежить
-/// у Cli: лише тут дозволено знати конкретні класи сховищ. Core про фабрику нічого не знає.
+/// Вибір сховища за аргументами. Частина composition root, тому лежить у Cli: лише тут дозволено
+/// знати конкретні класи сховищ. Шлях до файлу даних приходить з конфігурації (лабораторна 9).
 /// </summary>
 internal static class StoreFactory
 {
-    public static readonly string DataPath = Path.Combine("data", "store", "inventory.json");
+    public static string DataPath => AppConfig.DataFile;
 
     public static IProductStore Create(IReadOnlyCollection<string> options)
     {

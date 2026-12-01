@@ -8,9 +8,12 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 
 Console.OutputEncoding = Encoding.UTF8;
+AppConfig.Load(args);
 
 switch (args)
 {
+    case ["config" or "export" or "import-json", ..]:
+        return ConfigCli.Run(args);
     case ["--import" or "--import-big", ..]:
         return await ImportCli.RunAsync(args);
     case [var first, ..] when first.StartsWith("report", StringComparison.Ordinal):
@@ -22,7 +25,7 @@ switch (args)
         DomainDemo.Run();
         return 0;
     case ["--domain-import", .. var rest]:
-        DomainDemo.Import(rest.FirstOrDefault() ?? Path.Combine("data", "domain.json"));
+        DomainDemo.Import(rest.FirstOrDefault() ?? AppConfig.Sample("domain.json"));
         return 0;
     case ["--warehouse"]:
         DomainDemo.Warehouses();
@@ -55,7 +58,7 @@ switch (args)
 
 bool invoice = args is ["--invoice", ..];
 string path = (invoice ? args.Skip(1) : args).FirstOrDefault()
-              ?? Path.Combine("data", invoice ? "invoice.csv" : "products.csv");
+              ?? AppConfig.Sample(invoice ? "invoice.csv" : "products.csv");
 
 if (!File.Exists(path))
 {

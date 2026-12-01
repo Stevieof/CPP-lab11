@@ -26,8 +26,9 @@ internal static class ReportsCli
                 Print(ReportService.TopByQuantity(items, 5));
                 break;
             case "report-low":
-                Console.WriteLine("Дефіцит (залишок < 10):");
-                Print(ReportService.LowStock(items, 10));
+                int threshold = AppConfig.Options.Warehouse.LowStockThreshold;
+                Console.WriteLine($"Дефіцит (залишок < {threshold}):");
+                Print(ReportService.LowStock(items, threshold));
                 break;
             case "report-groups":
                 Console.WriteLine("За одиницею виміру:");

@@ -15,11 +15,11 @@ internal static class ImportCli
         string? path = args.Skip(1).FirstOrDefault(a => !a.StartsWith("--"));
         bool big = args[0] == "--import-big";
         string dataPath = big ? CreateBigFile(int.TryParse(path, out int n) ? n : 300_000)
-                              : path ?? Path.Combine("data", "import.json");
+                              : path ?? AppConfig.Sample("import.json");
 
         IProductStore store = StoreFactory.Create(args);
         var service = new InventoryService(store);
-        var importer = new JsonProductImporter();
+        var importer = new JsonProductImporter(AppConfig.Options.Warehouse.DefaultUnit);
 
         // Додаткове завдання 2: зв'язані токени — Ctrl+C користувача і таймаут.
         using var userCts = new CancellationTokenSource();

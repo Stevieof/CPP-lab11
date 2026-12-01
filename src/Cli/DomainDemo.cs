@@ -88,7 +88,7 @@ internal static class DomainDemo
     {
         Title("Таблиця переходів станів замовлення");
         OrderStatus[] states = Enum.GetValues<OrderStatus>();
-        Console.WriteLine($"{"з \\ в",-10}" + string.Concat(states.Select(s => $"{s,-11}")));
+        Console.WriteLine($"{"з → в",-10}" + string.Concat(states.Select(s => $"{s,-11}")));
         foreach (OrderStatus from in states)
             Console.WriteLine($"{from,-10}" + string.Concat(states.Select(to =>
                 $"{(Order.CanTransition(from, to) ? "так" : "—"),-11}")));
