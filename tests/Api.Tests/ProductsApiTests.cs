@@ -1,16 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
+
 
 namespace Api.Tests;
 
 /// <summary>
 /// Інтеграційні тести (додаткове завдання 4): справжній конвеєр ASP.NET Core у пам'яті, без порту
-/// і без мережі. Кожен тест отримує нову фабрику, отже й нове сховище-Singleton.
+/// і без мережі. Кожен тест отримує нову фабрику, отже й нову тимчасову БД.
 /// </summary>
 public class ProductsApiTests : IDisposable
 {
-    private readonly WebApplicationFactory<Program> _factory = new();
+    private readonly ApiFactory _factory = new();
     private readonly HttpClient _client;
 
     public ProductsApiTests() => _client = _factory.CreateClient();
