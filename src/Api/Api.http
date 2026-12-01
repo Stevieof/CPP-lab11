@@ -1,0 +1,69 @@
+# Цикл create-read-update-delete. Запуск Api: dotnet run --project src/Api (порт 5080)
+@Api = http://localhost:5080
+
+GET {{Api}}/health
+
+###
+# Створення → 201 Created, заголовок Location
+POST {{Api}}/api/products
+Content-Type: application/json
+
+{ "sku": "SKU-100", "name": "Цемент М400", "category": "будматеріали", "unit": "мішок", "price": 215.50, "minStock": 10 }
+
+###
+GET {{Api}}/api/products
+
+###
+GET {{Api}}/api/products/SKU-100
+
+###
+# Надходження партії → 200, stock = 40
+POST {{Api}}/api/products/SKU-100/receipts
+Content-Type: application/json
+
+{ "batchNo": "П-0001", "quantity": 40 }
+
+###
+# Заміна картки → 200
+PUT {{Api}}/api/products/SKU-100
+Content-Type: application/json
+
+{ "sku": "SKU-100", "name": "Цемент М500", "category": "будматеріали", "unit": "мішок", "price": 239.00, "minStock": 10 }
+
+###
+# Невалідна картка → 400 з переліком полів
+PUT {{Api}}/api/products/SKU-100
+Content-Type: application/json
+
+{ "sku": "SKU-100", "name": "", "category": "будматеріали", "unit": "", "price": -1 }
+
+###
+# Дефіцит і пошук
+GET {{Api}}/api/products/low-stock?threshold=50
+
+###
+GET {{Api}}/api/products/search?search=%D1%86%D0%B5%D0%BC&page=1&pageSize=10
+
+###
+# Видалення товару із залишком → 409 (правило складу)
+DELETE {{Api}}/api/products/SKU-100
+
+###
+# Повторний артикул → 409
+POST {{Api}}/api/products
+Content-Type: application/json
+
+{ "sku": "SKU-100", "name": "Дубль", "category": "будматеріали", "unit": "шт", "price": 1 }
+
+###
+# Товар без залишку можна видалити → 204, потім GET → 404
+POST {{Api}}/api/products
+Content-Type: application/json
+
+{ "sku": "SKU-200", "name": "Пісок", "category": "будматеріали", "unit": "т", "price": 650 }
+
+###
+DELETE {{Api}}/api/products/SKU-200
+
+###
+GET {{Api}}/api/products/SKU-200
