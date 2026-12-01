@@ -320,3 +320,51 @@ dotnet user-secrets list --project src/Cli
 Файл: macOS/Linux — `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`, Windows — `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`. Після `set` `git status` чистий. На сервері замість user-secrets — змінна `CROSSAPP_Integration__ApiKey`.
 
 **Вхідні зразки.** Файли `data/*.csv` і `data/*.json` з репозиторію (зразки імпорту з лабораторних 3–8) під час збирання копіюються в `samples/` поруч із програмою, тому `report-*`, `--import` і `--service` працюють з будь-якого робочого каталогу. Файл даних застосунку створюється під час роботи і в git не потрапляє.
+
+## Лабораторна робота №10
+
+Друга точка входу — `src/Api` (Minimal API). Обидва проєкти, `Cli` і `Api`, використовують той самий `Core`; `Core` не знає ні про HTTP, ні про ASP.NET Core.
+
+```bash
+dotnet run --project src/Api                    # http://localhost:5080 (профіль http у launchSettings.json)
+dotnet run --project src/Api --urls http://localhost:5080
+```
+
+Документація лише в Development: `http://localhost:5080/openapi/v1.json`, UI — `http://localhost:5080/scalar/v1`. Готові запити для всього циклу — у `src/Api/Api.http`.
+
+| Метод | Шлях | Тіло | Коди відповіді |
+| --- | --- | --- | --- |
+| GET | `/api/products` | — | 200 |
+| GET | `/api/products/{sku}` | — | 200, 404 |
+| POST | `/api/products` | `SaveProductRequest` | 201 + `Location`, 400, 409 (артикул уже є) |
+| PUT | `/api/products/{sku}` | `SaveProductRequest` | 200, 400, 404 |
+| DELETE | `/api/products/{sku}` | — | 204, 404, 409 (на складі ще є товар) |
+| POST | `/api/products/{sku}/receipts` | `ReceiveRequest` | 200, 400, 404, 409 (партія вже є / прострочена) |
+| GET | `/api/products/low-stock?threshold=5` | — | 200 (варіант «Склад») |
+| GET | `/api/products/search?search=&page=1&pageSize=20` | — | 200 `{ items, total, page, pageSize }`, 400 (додатково) |
+| GET | `/health` | — | 200 `{ "status": "ok" }` |
+
+```bash
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" \
+  -d '{"sku":"SKU-100","name":"Цемент М400","category":"будматеріали","unit":"мішок","price":215.5,"minStock":10}'
+curl -i http://localhost:5080/api/products/SKU-100
+curl -i -X POST http://localhost:5080/api/products/SKU-100/receipts -H "Content-Type: application/json" -d '{"batchNo":"П-1","quantity":40}'
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" -d '{"sku":"","name":"X","category":"a","unit":"","price":-1}'
+curl -i -X DELETE http://localhost:5080/api/products/SKU-100
+```
+
+**DTO окремо від сутності.** Клієнт отримує `ProductResponse` і надсилає `SaveProductRequest` (`src/Api/Contracts`). `Product` має партії, резерв і методи зміни стану. Якби він серіалізувався напряму, кожне перейменування всередині домену змінювало б JSON і ламало клієнтів. До того ж `Product` не можна десеріалізувати: у нього приватний конструктор і get-only поля.
+
+**Помилки.** Усі помилки повертаються у форматі `ProblemDetails` (RFC 9457):
+
+- валідація — 400 `ValidationProblem` зі словником `errors` за полями;
+- порожнє тіло або `"price":"abc"` — теж 400;
+- відсутній товар — 404;
+- `DomainException` — 409 через `DomainExceptionHandler`;
+- інші винятки — 500 без stack trace.
+
+**Час життя сервісів.** `IProductStore` — **Singleton**: один словник на весь процес, інакше дані зникали б після кожного запиту. Тому `InMemoryProductStore` тепер потокобезпечний (`lock`). `InventoryService` — **Scoped**: свій екземпляр на HTTP-запит, тож підписки на його події не накопичуються. **Transient** не знадобився: дешевих сервісів без стану, які треба створювати на кожне звернення, тут немає. На тижні 11 сховище стане Scoped `EfCatalogStore`, бо DbContext не потокобезпечний; маршрути при цьому не зміняться.
+
+```bash
+dotnet test     # Core.Tests: 23, Api.Tests: 6 (WebApplicationFactory, без мережі)
+```
