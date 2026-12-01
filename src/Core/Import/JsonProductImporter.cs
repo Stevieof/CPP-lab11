@@ -11,9 +11,12 @@ namespace Core.Import;
 /// JsonSerializer.DeserializeAsync, без Task.Run. Поганий запис — DomainException з номером запису;
 /// зіпсований JSON — теж DomainException, але з JsonException усередині (InnerException).
 /// </summary>
-public sealed class JsonProductImporter : IProductImporter
+public sealed class JsonProductImporter(string? defaultUnit = null) : IProductImporter
 {
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>Одиниця для записів без unit (ключ Warehouse:DefaultUnit, лабораторна 9).</summary>
+    private readonly string? _defaultUnit = defaultUnit;
 
     public async Task<IReadOnlyList<Product>> LoadAsync(string path, CancellationToken ct = default,
                                                         IProgress<int>? progress = null)
@@ -70,8 +73,10 @@ public sealed class JsonProductImporter : IProductImporter
     private static FileStream Open(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
 
-    private static Product Convert(ProductDto dto, int index)
+    private Product Convert(ProductDto dto, int index)
     {
+        if (string.IsNullOrWhiteSpace(dto.Unit) && !string.IsNullOrWhiteSpace(_defaultUnit))
+            dto = dto with { Unit = _defaultUnit };
         try
         {
             return Product.FromDto(dto);

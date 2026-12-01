@@ -63,6 +63,15 @@ public sealed class JsonFileProductStore : IProductStore
         return true;
     }
 
+    /// <summary>Експорт: уся колекція одним атомарним записом (лабораторна 9).</summary>
+    public void ReplaceAll(IEnumerable<Product> products)
+    {
+        var items = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
+        foreach (Product product in products)
+            items[product.Sku] = product;
+        Save(items);
+    }
+
     private Dictionary<string, Product> Load()
     {
         var items = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
@@ -70,8 +79,16 @@ public sealed class JsonFileProductStore : IProductStore
             return items;
 
         FileReads++;
-        List<ProductStateDto> states =
-            JsonSerializer.Deserialize<List<ProductStateDto>>(File.ReadAllText(FilePath), Options) ?? [];
+        List<ProductStateDto> states;
+        try
+        {
+            states = JsonSerializer.Deserialize<List<ProductStateDto>>(File.ReadAllText(FilePath), Options) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            throw new StorageException(
+                $"Файл даних {Path.GetFileName(FilePath)} пошкоджено (рядок {ex.LineNumber + 1}): виправте або видаліть його.", ex);
+        }
         foreach (ProductStateDto state in states)
         {
             Product product = Product.FromState(state);   // дані з файлу теж проходять інваріанти
