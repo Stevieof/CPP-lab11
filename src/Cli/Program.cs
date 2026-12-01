@@ -11,6 +11,8 @@ Console.OutputEncoding = Encoding.UTF8;
 
 switch (args)
 {
+    case ["--import" or "--import-big", ..]:
+        return await ImportCli.RunAsync(args);
     case [var first, ..] when first.StartsWith("report", StringComparison.Ordinal):
         return ReportsCli.Run(args);
     case ["--env", ..] or ["--json"]:

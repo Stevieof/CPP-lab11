@@ -1,3 +1,4 @@
+using Core;
 using Core.Domain;
 using Core.Dto;
 using Core.Import;
@@ -141,7 +142,7 @@ internal static class DomainDemo
             body();
             Console.WriteLine($"  {action}: виконано");
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or DomainException)
         {
             Console.WriteLine($"  {action}: {ex.GetType().Name} — {ex.Message.Split(" (Parameter")[0]}");
         }

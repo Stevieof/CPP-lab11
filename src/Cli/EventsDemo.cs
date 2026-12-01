@@ -1,3 +1,4 @@
+using Core;
 using Core.Abstractions;
 using Core.Domain;
 using Core.Dto;
@@ -117,7 +118,7 @@ internal static class EventsDemo
             body();
             Console.WriteLine($"  {action}: виконано");
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or DomainException)
         {
             Console.WriteLine($"  {action}: {ex.GetType().Name} — {ex.Message.Split(" (Parameter")[0]}");
         }

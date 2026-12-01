@@ -1,0 +1,135 @@
+[
+  {
+    "sku": "SKU-701",
+    "name": "Олія соняшникова 1 л",
+    "category": "бакалія",
+    "unit": "л",
+    "price": 68.5,
+    "minStock": 20
+  },
+  {
+    "sku": "SKU-702",
+    "name": "Макарони спіральки 500 г",
+    "category": "бакалія",
+    "unit": "уп",
+    "price": 38.9,
+    "minStock": 30
+  },
+  {
+    "sku": "SKU-703",
+    "name": "Сіль кухонна 1 кг",
+    "category": "бакалія",
+    "unit": "кг",
+    "price": 14.2
+  },
+  {
+    "sku": "SKU-704",
+    "name": "Чай чорний 100 г",
+    "category": "напої",
+    "unit": "уп",
+    "price": 59.0,
+    "minStock": 10
+  },
+  {
+    "sku": "SKU-705",
+    "name": "Кава мелена 250 г",
+    "category": "напої",
+    "unit": "уп",
+    "price": 189.0,
+    "minStock": 5
+  },
+  {
+    "sku": "SKU-706",
+    "name": "Сметана 15% 350 г",
+    "category": "молочне",
+    "unit": "шт",
+    "price": 44.6,
+    "minStock": 15
+  },
+  {
+    "sku": "SKU-707",
+    "name": "Масло вершкове 82% 200 г",
+    "category": "молочне",
+    "unit": "шт",
+    "price": 92.3,
+    "minStock": 10
+  },
+  {
+    "sku": "SKU-708",
+    "name": "Сир твердий 45%",
+    "category": "молочне",
+    "unit": "кг",
+    "price": 389.0,
+    "minStock": 3
+  },
+  {
+    "sku": "SKU-709",
+    "name": "Яйця курячі С1",
+    "category": "бакалія",
+    "unit": "уп",
+    "price": 64.0,
+    "minStock": 20
+  },
+  {
+    "sku": "SKU-710",
+    "name": "Морозиво ескімо",
+    "category": "заморожене",
+    "unit": "шт",
+    "price": 29.9,
+    "minStock": 40
+  },
+  {
+    "sku": "SKU-711",
+    "name": "Риба хек заморожений",
+    "category": "заморожене",
+    "unit": "кг",
+    "price": 159.0,
+    "minStock": 5
+  },
+  {
+    "sku": "SKU-712",
+    "name": "Буряк столовий",
+    "category": "овочі",
+    "unit": "кг",
+    "price": 13.7
+  },
+  {
+    "sku": "SKU-713",
+    "name": "Огірки ґрунтові",
+    "category": "овочі",
+    "unit": "кг",
+    "price": 42.0,
+    "minStock": 10
+  },
+  {
+    "sku": "SKU-714",
+    "name": "Помідори рожеві",
+    "category": "овочі",
+    "unit": "кг",
+    "price": 78.5,
+    "minStock": 10
+  },
+  {
+    "sku": "SKU-715",
+    "name": "Яблука Голден",
+    "category": "овочі",
+    "unit": "кг",
+    "price": 36.4,
+    "minStock": 25
+  },
+  {
+    "sku": "SKU-716",
+    "name": "Сік апельсиновий 1 л",
+    "category": "напої",
+    "unit": "л",
+    "price": 72.0,
+    "minStock": 12
+  },
+  {
+    "sku": "SKU-717",
+    "name": "Вода газована 0,5 л",
+    "category": "напої",
+    "unit": "л",
+    "price": 17.5
+  }
+]

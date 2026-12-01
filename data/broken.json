@@ -1,0 +1,41 @@
+[
+  {
+    "sku": "SKU-701",
+    "name": "Олія соняшникова 1 л",
+    "category": "бакалія",
+    "unit": "л",
+    "price": 68.5,
+    "minStock": 20
+  },
+  {
+    "sku": "SKU-702",
+    "name": "Макарони спіральки 500 г",
+    "category": "бакалія",
+    "unit": "уп",
+    "price": 38.9,
+    "minStock": 30
+  },
+  {
+    "sku": "SKU-703",
+    "name": "Сіль кухонна 1 кг",
+    "category": "бакалія",
+    "unit": "кг",
+    "price": 0
+  },
+  {
+    "sku": "SKU-704",
+    "name": "Чай чорний 100 г",
+    "category": "напої",
+    "unit": "уп",
+    "price": 59.0,
+    "minStock": 10
+  },
+  {
+    "sku": "SKU-705",
+    "name": "Кава мелена 250 г",
+    "category": "напої",
+    "unit": "уп",
+    "price": 189.0,
+    "minStock": 5
+  }
+]
