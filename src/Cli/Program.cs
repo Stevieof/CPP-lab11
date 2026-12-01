@@ -11,6 +11,8 @@ Console.OutputEncoding = Encoding.UTF8;
 
 switch (args)
 {
+    case [var first, ..] when first.StartsWith("report", StringComparison.Ordinal):
+        return ReportsCli.Run(args);
     case ["--env", ..] or ["--json"]:
         PrintEnvironment(args.Contains("--json", StringComparer.OrdinalIgnoreCase));
         return 0;

@@ -179,3 +179,37 @@ dotnet run --project src/Cli -- --events --file    # те саме над JSON-�
 dotnet run --project src/Cli -- --sinks            # INotificationSink через конструктор (logs/changes.log)
 dotnet run --project src/Cli                       # імпорт data/products.csv з onSkipped
 ```
+
+## Лабораторна робота №7
+
+Аналітичні звіти засобами LINQ to Objects. Усі запити — у `src/Core/Reports/ReportService.cs`; вони приймають `IEnumerable<Product>` і повертають `IReadOnlyList` з DTO (`StockLine`, `GroupSummary`, `ValueLine`, `MovementLine`), а не сутності `Product`. У `Program.cs` і `ReportsCli.cs` немає жодного `Where` чи `GroupBy` — лише виклик звіту і вивід. `SampleData` розширено до 18 товарів (`data/catalog.csv`): 4 одиниці виміру, 5 категорій, три позиції з залишком менше 10.
+
+| Метод | Питання | Оператори |
+| --- | --- | --- |
+| `LowStock(source, threshold)` | яких товарів менше за поріг? | `Where`, `OrderBy`, `ThenBy`, `Select`, `ToList` |
+| `TopByQuantity(source, n)` | яких товарів найбільше? | `TopBy` (`OrderByDescending` + `ThenBy` + `Take`), `Select` |
+| `ByUnit(source)` | як залишок розподілено за одиницями? | `GroupBy`, `Count`, `Sum`, `OrderByDescending` |
+| `ByCategory(source)` | те саме за категоріями | синтаксис запитів `from … group … into … orderby … select` |
+| `Totals(source)` | скільки позицій, сума, середнє, максимум? | `ToList`, `Sum`, `Average`, `Max` (іменований кортеж) |
+| `TopByValue(source, n)` | на які товари припадає найбільша вартість залишку? | `TopBy`, `Select` |
+| `Movements` / `MovementSummary` | які рухи були по товарах? | `Join`, `GroupJoin` з журналом подій `StockChanged` |
+
+```bash
+dotnet run --project src/Cli -- report-top        # топ-5 за залишком (стабільний порядок)
+dotnet run --project src/Cli -- report-low        # дефіцит: залишок < 10
+dotnet run --project src/Cli -- report-groups     # GroupBy за одиницею і за категорією
+dotnet run --project src/Cli -- report-sum        # агрегати
+dotnet run --project src/Cli -- report-value      # топ-5 за вартістю (додатково)
+dotnet run --project src/Cli -- report-demo       # демонстрація відкладеного виконання
+dotnet run --project src/Cli -- report-join       # Join і GroupJoin з журналом руху (додатково)
+dotnet run --project src/Cli -c Release -- report-bench   # час звітів на 100 000 записів (додатково)
+dotnet run --project src/Cli -- report-sum --empty        # порожнє джерело не падає
+```
+
+**Коли виконується запит.** `Where`, `OrderBy`, `GroupBy` і `Select` лише описують запит; джерело перебирається, коли викликають `ToList`, `Count()`, `Sum` чи `foreach`. Кожен метод `ReportService` закінчується `ToList`, тому звіт виконується рівно один раз — у момент виклику методу, — і Cli перебирає вже готовий список. У `report-demo` змінна `query = source.Where(p => p.Stock < 10)` ще нічого не містить: перший `query.Count()` дає 3, потім до списку додається скоба із залишком 3, і другий `query.Count()` виконує той самий запит заново, тому дає 4. Після `ToList()` результат зафіксовано: `source.Clear()` робить `query.Count()` рівним 0, а `snapshot.Count` лишається 4.
+
+**Топ-N.** `ThenBy(p => p.Sku, StringComparer.Ordinal)` — другий ключ: SKU-301 і SKU-304 мають однаковий залишок 90, і завдяки йому порядок між ними однаковий за кожного запуску.
+
+**Синтаксис запитів проти методів.** `ByCategory` записано через `from … group … into g … let … orderby … select`: коли в центрі стоїть групування, так читається природніше, а `let` дозволяє порахувати суму один раз. Для `LowStock` і `TopByQuantity` ланцюжок методів зрозуміліший: `Where → OrderBy → ThenBy → Take` читається зліва направо, а `Take` у синтаксисі запитів окремого слова не має.
+
+**Час на 100 000 записів** (`report-bench`, Release, найкращий з 5 запусків): `LowStock` ≈ 7 мс, той самий ланцюжок із `ToList` у середині ≈ 7 мс — проміжний список майже нічого не коштує, бо після `Where` у ньому лише 1 800 елементів. Відчутна різниця з'являється при повторному перебиранні: три виклики `query.Count()` ≈ 21 мс (запит виконується тричі), один `ToList` і три `Count` ≈ 7 мс.
