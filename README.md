@@ -368,3 +368,40 @@ curl -i -X DELETE http://localhost:5080/api/products/SKU-100
 ```bash
 dotnet test     # Core.Tests: 23, Api.Tests: 6 (WebApplicationFactory, без мережі)
 ```
+
+## Лабораторна робота №11
+
+Api зберігає дані в SQLite через EF Core. Окремий сервер БД не потрібен: уся база — один файл `src/Api/data/app.db`.
+
+```text
+Core            — домен і IProductStore; жодного пакета EF
+Infrastructure  → Core: AppDbContext, ProductRow / BatchRow, EfProductStore, Migrations/
+Api             → Core, Infrastructure: AddDbContext + AddScoped<IProductStore, EfProductStore>
+```
+
+Маршрути й DTO тижня 10 не змінились — змінилась лише реєстрація сховища в `Program.cs`.
+
+**Схема.**
+
+- `Products`: `Sku` (TEXT, PK, ≤ 32), `Name` (≤ 200), `Category` (≤ 50, індекс), `Unit` (≤ 20), `Price` (decimal 12,2), `MinStock`, `Reserved`.
+- `Batches`: `Id` (PK, autoincrement), `ProductSku` (FK → `Products.Sku`, `ON DELETE CASCADE`), `BatchNo`, `Quantity` (скільки надійшло), `Remaining` (скільки лишилось), `ExpiryDate`, `ReceivedAt`; унікальний індекс (`ProductSku`, `BatchNo`).
+
+Повністю відвантажена партія лишається рядком з `Remaining = 0` як журнал надходжень. До домену `Product` потрапляють лише партії із залишком, і саме через `Product.FromState`, тобто з перевіркою інваріантів.
+
+**Міграції.** Інструмент `dotnet-ef` 9 закріплено локально (`.config/dotnet-tools.json`), глобально ставити нічого не треба:
+
+```bash
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
+sqlite3 src/Api/data/app.db ".tables"     # Batches  Products  __EFMigrationsHistory  __EFMigrationsLock
+```
+
+У Development `Program.cs` сам застосовує міграції під час старту (`Database.Migrate()`).
+
+**Рядок підключення** — ключ `ConnectionStrings:AppDb` (`src/Api/appsettings.json`, за замовчуванням `Data Source=data/app.db`). Відносний шлях рахується від `ContentRootPath`, тому `dotnet run` з будь-якого каталогу відкриває той самий файл. Перевизначення: `ConnectionStrings__AppDb="Data Source=/tmp/test.db"`.
+
+**Скинути БД.** Видалити `src/Api/data/app.db` (або `dotnet ef database drop`) і виконати `database update` чи просто запустити Api — схема відтвориться з міграцій без змін у коді. Файли `*.db`, `*.db-shm`, `*.db-wal` у `.gitignore`, `Migrations/` — у git.
+
+**Чому міграції, а не `EnsureCreated`.** `EnsureCreated` створює схему один раз і не вміє її змінювати. Коли додасться поле, довелося б видаляти БД разом із даними. Міграція — це версія схеми з методами `Up`/`Down`. `__EFMigrationsHistory` пам'ятає, які версії вже застосовано, тому `database update` доганяє будь-яку копію БД до поточного стану коду.
