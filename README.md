@@ -213,3 +213,57 @@ dotnet run --project src/Cli -- report-sum --empty        # порожнє дж�
 **Синтаксис запитів проти методів.** `ByCategory` записано через `from … group … into g … let … orderby … select`: коли в центрі стоїть групування, так читається природніше, а `let` дозволяє порахувати суму один раз. Для `LowStock` і `TopByQuantity` ланцюжок методів зрозуміліший: `Where → OrderBy → ThenBy → Take` читається зліва направо, а `Take` у синтаксисі запитів окремого слова не має.
 
 **Час на 100 000 записів** (`report-bench`, Release, найкращий з 5 запусків): `LowStock` ≈ 7 мс, той самий ланцюжок із `ToList` у середині ≈ 7 мс — проміжний список майже нічого не коштує, бо після `Where` у ньому лише 1 800 елементів. Відчутна різниця з'являється при повторному перебиранні: три виклики `query.Count()` ≈ 21 мс (запит виконується тричі), один `ToList` і три `Count` ≈ 7 мс.
+
+## Лабораторна робота №8
+
+Асинхронний імпорт, кооперативне скасування, доменні винятки і модульні тести Core.
+
+- **Асинхронним став імпорт каталогу** — `IProductImporter.LoadAsync` (`src/Core/Abstractions`) і `JsonProductImporter` (`src/Core/Import`). Це очікування вводу-виводу: файл читається через `FileStream(..., useAsync: true)` і `JsonSerializer.DeserializeAsync`, без `Task.Run`. Сховище (`IProductStore`) і операції сервісу лишились синхронними: вони працюють з даними в пам'яті, чекати там нічого.
+- **Токен** проходить увесь ланцюжок: `Cli` (`CancellationTokenSource`) → `InventoryService.ImportAsync(importer, path, ct)` → `LoadAsync(path, ct)` → `DeserializeAsync(..., ct)`; у циклах — `ct.ThrowIfCancellationRequested()`.
+- **`DomainException`** (`src/Core/DomainException.cs`) замінила `InvalidOperationException` у бізнес-правилах. Поділ помилок:
+  - `ArgumentException` / `ArgumentOutOfRangeException` — некоректний аргумент методу: `Receive(..., -5)`, `Product.Create(..., price: 0)`;
+  - `DomainException` — порушення правила складу: резерв понад вільний залишок, прострочена партія, повторний артикул, видалення товару із залишком; у імпорті — поганий запис файлу «Запис 3 (SKU-703): Ціна має бути більшою за нуль» (вихідний `ArgumentException` зберігається в `InnerException`);
+  - `JsonException` / `FileNotFoundException` — технічні помилки; `JsonException` загортається в `DomainException` з `InnerException`, а `FileNotFoundException` проходить вище без змін.
+- Cli: top-level `await`, `Ctrl+C` через `Console.CancelKeyPress`, таймаут `--timeout=мс`. Порядок `catch`: `OperationCanceledException` → `DomainException` → `FileNotFoundException`.
+
+```bash
+dotnet run --project src/Cli -- --import                       # data/import.json → «Імпортовано записів: 17»
+dotnet run --project src/Cli -- --import data/broken.json      # «Дані відхилено: Запис 3 (SKU-703): …»
+dotnet run --project src/Cli -- --import-big 300000 --timeout=150   # «Імпорт скасовано (таймаут).»
+dotnet run --project src/Cli -- --import-big 2000000           # натиснути Ctrl+C під час імпорту
+dotnet run --project src/Cli -- --import --progress            # IProgress<int> (додатково)
+dotnet run --project src/Cli -- --import --stream              # IAsyncEnumerable (додатково)
+```
+
+### Тести
+
+```bash
+dotnet test                                                    # Passed: 21
+dotnet test --collect:"XPlat Code Coverage"                    # покриття (додатково)
+```
+
+`tests/Core.Tests` посилається лише на `Core`. Сховище в тестах — `InMemoryProductStore`, дані — власний `TestData.Items()`; диск використовують лише тести імпорту, і їхні тимчасові файли видаляються у `finally`.
+
+| Тест | Що перевіряє | Очікування |
+| --- | --- | --- |
+| `Receive_WithNegativeQuantity_Throws_AndKeepsState` | некоректний аргумент | `ArgumentOutOfRangeException`, залишок 10 |
+| `Reserve_MoreThanAvailable_ThrowsDomainException_AndKeepsState` | бізнес-правило | `DomainException`, резерв 0 |
+| `Register_RaisesStockChangedExactlyOnce` | подія тижня 6 | рівно одна подія `Registered` |
+| `FailedOperation_RaisesNoEvent` | невдала операція | жодної події |
+| `Remove_WithStock_ThrowsDomainException` | правило сервісу | `DomainException`, товар на місці |
+| `Ship_BelowMinimum_RaisesBelowMinimum` | подія `Action<Product>` | сповіщення для SKU-1 |
+| `Register_DuplicateSku_ThrowsDomainException` | унікальність артикула | `DomainException` |
+| `LowStock_CountsOnlyBelowThreshold` (`[Theory]` ×3) | звіт на кількох порогах | 2 / 0 / 4 |
+| `LowStock_IsSortedByQuantity` | сортування дефіциту | TINY, LOW |
+| `TopByQuantity_IsDeterministic_OnEqualQuantities` | стабільний топ-N | однаковий порядок для прямого і зворотного джерела |
+| `ByUnit_GroupsIgnoringCase` | `GroupBy` з `OrdinalIgnoreCase` | «кг» і «КГ» — одна група |
+| `Totals_OnEmptySource_ReturnsZeros_WithoutException` | порожнє джерело | (0, 0, 0, 0) |
+| `Totals_CountsAverageAsDouble` | середнє в `double` | 41,4 |
+| `ImportAsync_WhenAlreadyCancelled_Throws` | скасований токен | `OperationCanceledException` |
+| `LoadAsync_WithBadRecord_…` | поганий запис | `DomainException` «Запис 1», причина в `InnerException` |
+| `LoadAsync_WithBrokenJson_…` | зіпсований JSON | `JsonException` усередині |
+| `ImportAsync_AddsRecords_AndSecondRunAddsNothing` | імпорт та ідемпотентність | 2, потім 0 |
+| `ImportStreamAsync_ReadsSameRecords` | потоковий імпорт | 2 |
+| `LinkedTokens_TimeoutCancelsSlowImport` | зв'язані токени | скасування саме таймаутом |
+
+**Покриття** (`XPlat Code Coverage`): 35 % рядків Core. Найкраще покриті сервіси, події, звіти й асинхронний імпорт (64–100 %). Не покриті `EnvironmentInfo` (лабораторна 2), `Order`/`Warehouse`/`StockService` (лабораторна 4), CSV-імпортери (лабораторна 3) і файлове та кешувальне сховища: вони вже перевірені сценаріями Cli в попередніх роботах і не змінювались, а файлове сховище перепишеться на тижнях 9 і 11. Це прийнятно для цієї роботи; тести на сховище варто додати разом із EF Core.
