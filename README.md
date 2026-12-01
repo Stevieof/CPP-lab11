@@ -267,3 +267,56 @@ dotnet test --collect:"XPlat Code Coverage"                    # покритт�
 | `LinkedTokens_TimeoutCancelsSlowImport` | зв'язані токени | скасування саме таймаутом |
 
 **Покриття** (`XPlat Code Coverage`): 35 % рядків Core. Найкраще покриті сервіси, події, звіти й асинхронний імпорт (64–100 %). Не покриті `EnvironmentInfo` (лабораторна 2), `Order`/`Warehouse`/`StockService` (лабораторна 4), CSV-імпортери (лабораторна 3) і файлове та кешувальне сховища: вони вже перевірені сценаріями Cli в попередніх роботах і не змінювались, а файлове сховище перепишеться на тижнях 9 і 11. Це прийнятно для цієї роботи; тести на сховище варто додати разом із EF Core.
+
+## Лабораторна робота №9
+
+Налаштування читаються з конфігурації, а шляхи будуються лише через `Path.Combine` (пошук `C:\`, `/home/`, `\\` у `src` нічого не знаходить). Пакети `Microsoft.Extensions.Configuration.*` підключено лише до `Cli`; `Core` має звичайний клас `AppOptions` (`src/Core/Configuration`), який `Cli` заповнює через `config.Get<AppOptions>()`.
+
+**Порядок джерел** (пізніше перекриває раніше): `appsettings.json` → `appsettings.{CROSSAPP_ENVIRONMENT}.json` → user-secrets → змінні `CROSSAPP_*` → аргументи `--Ключ:Підключ=значення`. Окремо проста змінна `CROSSAPP_DATA_PATH` перекриває `Storage:DataPath`.
+
+| Ключ | За замовчуванням | Змінна середовища | Призначення |
+| --- | --- | --- | --- |
+| `EnvironmentName` | Development | `CROSSAPP_EnvironmentName` | назва профілю у виводі |
+| `Logging:MinimumLevel` | Information (Development — Debug, Production — Warning) | `CROSSAPP_Logging__MinimumLevel` | які службові рядки друкувати |
+| `Storage:DataPath` | `data` | `CROSSAPP_Storage__DataPath` або `CROSSAPP_DATA_PATH` | каталог файлу даних |
+| `Storage:FileName` | `items.json` | `CROSSAPP_Storage__FileName` | назва файлу даних |
+| `Storage:UseLocalAppData` | false (Production — true) | `CROSSAPP_Storage__UseLocalAppData` | рахувати відносний шлях від LocalApplicationData |
+| `Warehouse:DefaultUnit` | `шт` | `CROSSAPP_Warehouse__DefaultUnit` | одиниця для записів імпорту без `unit` |
+| `Warehouse:LowStockThreshold` | 10 | `CROSSAPP_Warehouse__LowStockThreshold` | поріг `report-low` |
+| `Integration:ApiKey` | — (лише user-secrets або env) | `CROSSAPP_Integration__ApiKey` | секрет; друкується лише «присутній, довжина N» |
+
+**Профілі.** Профіль обирає змінна `CROSSAPP_ENVIRONMENT` (за замовчуванням `Development`):
+
+- **Development** — докладний лог (`Debug`: поточний і базовий каталоги), дані в `src/Cli/bin/Debug/net9.0/data/items.json`, тобто поруч із програмою (`AppContext.BaseDirectory`), а не в поточному каталозі.
+- **Production** — лише попередження, дані в каталозі локальних даних користувача (`Environment.SpecialFolder.LocalApplicationData`): macOS — `~/Library/Application Support/CrossApp/data`, Windows — `%LOCALAPPDATA%\CrossApp\data`, Linux — `~/.local/share/CrossApp/data`.
+
+```bash
+dotnet run --project src/Cli -- config        # активні ключі, файл даних, наявність ApiKey
+dotnet run --project src/Cli -- export        # 18 товарів → файл даних (атомарно: .tmp + File.Move)
+dotnet run --project src/Cli -- import-json   # читання файлу назад; зіпсований JSON → «Помилка сховища: …»
+cd src/Cli && dotnet run -- import-json       # з іншого каталогу — той самий файл
+```
+
+Перевизначення шляху:
+
+```bash
+CROSSAPP_DATA_PATH=/tmp/crossapp dotnet run --project src/Cli -- export                 # bash
+CROSSAPP_ENVIRONMENT=Production dotnet run --project src/Cli -- config
+dotnet run --project src/Cli -- export --Storage:FileName=backup.json                   # аргумент
+```
+
+```powershell
+$env:CROSSAPP_DATA_PATH = "$env:TEMP\crossapp"; dotnet run --project src/Cli -- export   # PowerShell
+$env:CROSSAPP_Warehouse__LowStockThreshold = "7"; dotnet run --project src/Cli -- report-low
+```
+
+**Секрет.** У `Cli.csproj` закомічено лише `UserSecretsId`, значення — поза репозиторієм:
+
+```bash
+dotnet user-secrets set "Integration:ApiKey" "local-dev-key" --project src/Cli
+dotnet user-secrets list --project src/Cli
+```
+
+Файл: macOS/Linux — `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`, Windows — `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`. Після `set` `git status` чистий. На сервері замість user-secrets — змінна `CROSSAPP_Integration__ApiKey`.
+
+**Вхідні зразки.** Файли `data/*.csv` і `data/*.json` з репозиторію (зразки імпорту з лабораторних 3–8) під час збирання копіюються в `samples/` поруч із програмою, тому `report-*`, `--import` і `--service` працюють з будь-якого робочого каталогу. Файл даних застосунку створюється під час роботи і в git не потрапляє.
