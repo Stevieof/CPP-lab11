@@ -16,10 +16,10 @@ public sealed class StockService
         ArgumentNullException.ThrowIfNull(warehouse);
 
         if (!warehouse.Accepts(product.Category))
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Склад {warehouse.Id} не приймає категорію «{product.Category}» ({product.Sku})");
         if (_warehouseBySku.TryGetValue(product.Sku, out Warehouse? current))
-            throw new InvalidOperationException($"Товар {product.Sku} уже розміщено на складі {current.Id}");
+            throw new DomainException($"Товар {product.Sku} уже розміщено на складі {current.Id}");
 
         _warehouseBySku[product.Sku] = warehouse;
     }
@@ -29,7 +29,7 @@ public sealed class StockService
         ArgumentNullException.ThrowIfNull(product);
 
         if (!_warehouseBySku.ContainsKey(product.Sku))
-            throw new InvalidOperationException($"Товар {product.Sku} не розміщено на жодному складі");
+            throw new DomainException($"Товар {product.Sku} не розміщено на жодному складі");
 
         product.Receive(batchNo, quantity, expiryDate, today);
     }

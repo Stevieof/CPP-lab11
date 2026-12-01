@@ -79,10 +79,10 @@ public sealed class Product
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity,
                 "Кількість у партії має бути більшою за нуль");
         if (expiryDate < today)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Партія {batchNo} прострочена ({expiryDate:dd.MM.yyyy}), прийняти не можна");
         if (_batches.Any(b => b.BatchNo == batchNo.Trim()))
-            throw new InvalidOperationException($"Партія {batchNo} товару {Sku} уже оприбуткована");
+            throw new DomainException($"Партія {batchNo} товару {Sku} уже оприбуткована");
 
         _batches.Add(new StockBatch(batchNo.Trim(), quantity, expiryDate));
     }
@@ -94,7 +94,7 @@ public sealed class Product
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity,
                 "Кількість для резерву має бути більшою за нуль");
         if (quantity > Available)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Не можна зарезервувати {quantity} {Unit} {Sku}: вільно {Available}");
 
         _reserved += quantity;
@@ -106,7 +106,7 @@ public sealed class Product
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity,
                 "Кількість для зняття резерву має бути більшою за нуль");
         if (quantity > _reserved)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Не можна зняти резерв {quantity} {Unit} {Sku}: зарезервовано {_reserved}");
 
         _reserved -= quantity;
@@ -119,7 +119,7 @@ public sealed class Product
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity,
                 "Кількість для відвантаження має бути більшою за нуль");
         if (quantity > _reserved)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Не можна відвантажити {quantity} {Unit} {Sku}: зарезервовано лише {_reserved}");
 
         int left = quantity;
@@ -176,13 +176,13 @@ public sealed class Product
                 throw new ArgumentOutOfRangeException(nameof(state), batch.Remaining,
                     $"Залишок партії {batch.BatchNo} має бути більшим за нуль");
             if (product._batches.Any(b => b.BatchNo == batch.BatchNo.Trim()))
-                throw new InvalidOperationException($"Партія {batch.BatchNo} товару {product.Sku} повторюється");
+                throw new DomainException($"Партія {batch.BatchNo} товару {product.Sku} повторюється");
 
             product._batches.Add(new StockBatch(batch.BatchNo.Trim(), batch.Remaining, batch.ExpiryDate));
         }
 
         if (state.Reserved < 0 || state.Reserved > product.Stock)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Резерв {state.Reserved} товару {product.Sku} поза межами 0…{product.Stock}");
         product._reserved = state.Reserved;
         return product;

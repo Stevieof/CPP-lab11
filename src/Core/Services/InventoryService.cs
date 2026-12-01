@@ -89,10 +89,49 @@ public sealed class InventoryService(IProductStore store, INotificationSink? sin
     {
         Product product = Get(sku);
         if (product.Stock > 0)
-            throw new InvalidOperationException(
+            throw new DomainException(
                 $"Не можна видалити {product.Sku}: на складі ще {product.Stock} {product.Unit}");
         _store.Remove(product.Sku);
         OnChanged(product, StockChangeKind.Removed, 0);
+    }
+
+    /// <summary>
+    /// Асинхронний імпорт: імпортер приходить параметром (ручний DI), токен передається далі
+    /// в LoadAsync і перевіряється між записами. Уже наявні артикули пропускаються, тому
+    /// повторний імпорт того самого файлу нічого не дублює (ідемпотентність).
+    /// </summary>
+    public async Task<int> ImportAsync(IProductImporter importer, string path, CancellationToken ct = default,
+                                       IProgress<int>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(importer);
+        IReadOnlyList<Product> items = await importer.LoadAsync(path, ct, progress);
+        int added = 0;
+        foreach (Product item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (_store.GetBySku(item.Sku) is not null)
+                continue;
+            _store.Add(item);
+            OnChanged(item, StockChangeKind.Registered, 0);
+            added++;
+        }
+        return added;
+    }
+
+    /// <summary>Потоковий імпорт (додаткове завдання 1): товар додається, щойно його прочитано.</summary>
+    public async Task<int> ImportStreamAsync(IProductImporter importer, string path, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(importer);
+        int added = 0;
+        await foreach (Product item in importer.StreamAsync(path, ct).WithCancellation(ct))
+        {
+            if (_store.GetBySku(item.Sku) is not null)
+                continue;
+            _store.Add(item);
+            OnChanged(item, StockChangeKind.Registered, 0);
+            added++;
+        }
+        return added;
     }
 
     public IReadOnlyList<Product> All() => _store.GetAll();
@@ -110,7 +149,7 @@ public sealed class InventoryService(IProductStore store, INotificationSink? sin
     }
 
     private Product Get(string sku) =>
-        _store.GetBySku(sku) ?? throw new InvalidOperationException($"Немає товару з артикулом {sku}");
+        _store.GetBySku(sku) ?? throw new DomainException($"Немає товару з артикулом {sku}");
 
     /// <summary>Єдине місце, де піднімається подія. Викликається останнім рядком операції.</summary>
     private void OnChanged(Product product, StockChangeKind kind, int delta)

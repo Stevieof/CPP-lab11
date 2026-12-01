@@ -25,14 +25,14 @@ public sealed class InMemoryProductStore : IProductStore
     {
         ArgumentNullException.ThrowIfNull(product);
         if (!_items.TryAdd(product.Sku, product))
-            throw new InvalidOperationException($"Товар {product.Sku} уже є у сховищі");
+            throw new DomainException($"Товар {product.Sku} уже є у сховищі");
     }
 
     public void Update(Product product)
     {
         ArgumentNullException.ThrowIfNull(product);
         if (!_items.ContainsKey(product.Sku))
-            throw new InvalidOperationException($"Товару {product.Sku} немає у сховищі");
+            throw new DomainException($"Товару {product.Sku} немає у сховищі");
         _items[product.Sku] = product;
     }
 

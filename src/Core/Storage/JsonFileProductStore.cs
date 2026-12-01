@@ -40,7 +40,7 @@ public sealed class JsonFileProductStore : IProductStore
         ArgumentNullException.ThrowIfNull(product);
         Dictionary<string, Product> items = Load();
         if (!items.TryAdd(product.Sku, product))
-            throw new InvalidOperationException($"Товар {product.Sku} уже є у сховищі");
+            throw new DomainException($"Товар {product.Sku} уже є у сховищі");
         Save(items);
     }
 
@@ -49,7 +49,7 @@ public sealed class JsonFileProductStore : IProductStore
         ArgumentNullException.ThrowIfNull(product);
         Dictionary<string, Product> items = Load();
         if (!items.ContainsKey(product.Sku))
-            throw new InvalidOperationException($"Товару {product.Sku} немає у сховищі");
+            throw new DomainException($"Товару {product.Sku} немає у сховищі");
         items[product.Sku] = product;
         Save(items);
     }

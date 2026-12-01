@@ -45,7 +45,7 @@ public sealed class Order
             throw new ArgumentOutOfRangeException(nameof(quantity), quantity,
                 "Кількість у рядку замовлення має бути більшою за нуль");
         if (Status != OrderStatus.Draft)
-            throw new InvalidOperationException($"Замовлення {Number} у стані {Status}: рядки додаються лише в Draft");
+            throw new DomainException($"Замовлення {Number} у стані {Status}: рядки додаються лише в Draft");
 
         _lines.Add(new OrderLine(product, quantity));
     }
@@ -55,13 +55,13 @@ public sealed class Order
     {
         EnsureTransition(OrderStatus.Reserved);
         if (_lines.Count == 0)
-            throw new InvalidOperationException($"Замовлення {Number} порожнє, резервувати нічого");
+            throw new DomainException($"Замовлення {Number} порожнє, резервувати нічого");
 
         foreach (var group in _lines.GroupBy(l => l.Product))
         {
             int needed = group.Sum(l => l.Quantity);
             if (needed > group.Key.Available)
-                throw new InvalidOperationException(
+                throw new DomainException(
                     $"Замовлення {Number}: {group.Key.Sku} потрібно {needed}, вільно {group.Key.Available}");
         }
 
@@ -90,6 +90,6 @@ public sealed class Order
     private void EnsureTransition(OrderStatus to)
     {
         if (!CanTransition(Status, to))
-            throw new InvalidOperationException($"Замовлення {Number}: перехід {Status} → {to} заборонено");
+            throw new DomainException($"Замовлення {Number}: перехід {Status} → {to} заборонено");
     }
 }
